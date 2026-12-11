@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -35,7 +36,7 @@
         </article>
         <article class="map-card">
           <div class="section-head"><div><p class="small-label">NATIONAL HOTSPOTS</p><h2>India at a glance</h2></div><span class="map-legend"><i></i> Station AQI</span></div>
-          <div class="map-wrap"><svg id="india-map" viewBox="0 0 620 470" role="img" aria-label="Map of air quality monitoring stations in India"><defs><pattern id="map-grid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M 30 0 L 0 0 0 30" fill="none" stroke="#e9eee7" stroke-width="1"/></pattern></defs><rect width="620" height="470" fill="url(#map-grid)"/><g id="india-shape"></g><g id="station-dots"></g><g id="map-labels"></g></svg><div id="map-loading" class="map-overlay">Loading India’s station network…</div></div>
+          <div class="map-wrap"><div id="india-map" role="application" aria-label="Interactive map of Indian air quality monitoring stations"></div><div id="map-loading" class="map-overlay">Loading India’s outline and station network…</div></div>
           <div class="map-footer"><span><b id="network-count">—</b> reporting stations</span><span><b id="hotspot-name">Hotspot</b> · <b id="hotspot-aqi">—</b> AQI</span><span id="map-updated">—</span></div>
         </article>
       </section>
@@ -58,6 +59,7 @@
       <footer><span><b>Airwatch India</b> · Make the air visible.</span><span>Data: <a href="https://app.cpcbccr.com/AQIIndia" target="_blank" rel="noreferrer">CPCB</a> via <a href="https://www.data.gov.in/resource/real-time-air-quality-index-various-locations" target="_blank" rel="noreferrer">data.gov.in</a> · Served by <a href="https://api.dharun.dev/docs/air-quality" target="_blank" rel="noreferrer">India API</a></span></footer>
     </main>
   </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="app.js"></script>
 </body>
 </html>
