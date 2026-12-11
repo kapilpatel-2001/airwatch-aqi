@@ -1,86 +1,46 @@
-const API = 'https://air-quality-api.open-meteo.com/v1/air-quality';
-const GEO = 'https://geocoding-api.open-meteo.com/v1/search';
-const $ = (id) => document.getElementById(id);
-const state = { place: {name:'Delhi', country:'India', latitude:28.6139, longitude:77.2090}, serial:0 };
+const API = 'https://api.dharun.dev/v1/air-quality';
+const $ = id => document.getElementById(id);
 const cities = [
-  {name:'Delhi',latitude:28.6139,longitude:77.2090},
-  {name:'Mumbai',latitude:19.0760,longitude:72.8777},
-  {name:'Bengaluru',latitude:12.9716,longitude:77.5946},
-  {name:'Chennai',latitude:13.0827,longitude:80.2707},
-  {name:'Hyderabad',latitude:17.3850,longitude:78.4867},
-  {name:'Kolkata',latitude:22.5726,longitude:88.3639},
-  {name:'Pune',latitude:18.5204,longitude:73.8567},
-  {name:'Ahmedabad',latitude:23.0225,longitude:72.5714},
-  {name:'Jaipur',latitude:26.9124,longitude:75.7873},
-  {name:'Surat',latitude:21.1702,longitude:72.8311},
-  {name:'Bareilly',latitude:28.3670,longitude:79.4304,bareilly:true}
+  {name:'Delhi',lat:28.6139,lon:77.2090}, {name:'Mumbai',lat:19.0760,lon:72.8777},
+  {name:'Bengaluru',lat:12.9716,lon:77.5946}, {name:'Chennai',lat:13.0827,lon:80.2707},
+  {name:'Hyderabad',lat:17.3850,lon:78.4867}, {name:'Kolkata',lat:22.5726,lon:88.3639},
+  {name:'Pune',lat:18.5204,lon:73.8567}, {name:'Ahmedabad',lat:23.0225,lon:72.5714},
+  {name:'Jaipur',lat:26.9124,lon:75.7873}, {name:'Surat',lat:21.1702,lon:72.8311},
+  {name:'Bareilly',lat:28.3670,lon:79.4304,bareilly:true}
 ];
 const bands = [
-  {max:50,name:'Good',copy:'Air quality is satisfactory. It’s a good day to be outside.',color:'#418c60'},
-  {max:100,name:'Moderate',copy:'Air quality is acceptable. Sensitive people may want to take it easy.',color:'#8ba84f'},
-  {max:150,name:'Sensitive groups',copy:'Sensitive groups may notice effects. Consider reducing prolonged outdoor exertion.',color:'#db9d42'},
-  {max:200,name:'Unhealthy',copy:'Everyone may begin to feel effects. Take breaks from outdoor activity.',color:'#d7794e'},
-  {max:300,name:'Very unhealthy',copy:'Health alert: reduce time outdoors and keep strenuous activity light.',color:'#bd5e66'},
-  {max:500,name:'Hazardous',copy:'Health warning: avoid outdoor exertion and keep windows closed.',color:'#835c91'}
+  {min:0,max:50,name:'Good',color:'#64ae70',advice:'Air is clean. Normal outdoor activity can continue.'},
+  {min:51,max:100,name:'Satisfactory',color:'#a7c75f',advice:'Air is acceptable. Sensitive people may notice minor discomfort.'},
+  {min:101,max:200,name:'Moderate',color:'#e0b64e',advice:'People with lung or heart conditions may feel discomfort.'},
+  {min:201,max:300,name:'Poor',color:'#e79150',advice:'Reduce prolonged outdoor exertion, especially for sensitive groups.'},
+  {min:301,max:400,name:'Very Poor',color:'#d97859',advice:'Limit outdoor activity. Sensitive groups should avoid strenuous exertion.'},
+  {min:401,max:500,name:'Severe',color:'#805d87',advice:'Avoid strenuous outdoor activity and follow local health advisories.'}
 ];
-function bandFor(value){return bands.find(b=>value<=b.max)||bands[bands.length-1]}
-function formatTime(iso){return new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit'}).format(new Date(iso))}
-function setError(message){$('search-status').textContent=message;$('search-status').classList.add('error')}
-function clearError(){$('search-status').classList.remove('error')}
-async function searchCity(name){
-  $('search-status').textContent='Finding that place…';clearError();
-  const url=`${GEO}?name=${encodeURIComponent(name)}&count=1&language=en&format=json`;
-  const response=await fetch(url);if(!response.ok)throw new Error('Place search is unavailable right now.');
-  const result=await response.json();if(!result.results?.length)throw new Error(`No match for “${name}”. Try another city name.`);
-  const place=result.results[0];state.place={name:place.name,country:place.country||place.country_code||'',latitude:place.latitude,longitude:place.longitude};
-  await loadAir();
+const state = {data:[], selected:'Delhi', serial:0, meta:{}};
+const cityKey = value => String(value||'').toLowerCase().replace(/[^a-z]/g,'');
+const bandFor = value => bands.find(b=>value>=b.min&&value<=b.max)||bands[bands.length-1];
+const validStation = station => Number.isFinite(Number(station.aqi)) && Number(station.aqi)>=0 && Number(station.aqi)<=500 && Number.isFinite(Number(station.latitude)) && Number.isFinite(Number(station.longitude)) && Number(station.latitude)>=6 && Number(station.latitude)<=38 && Number(station.longitude)>=67 && Number(station.longitude)<=98;
+function stationCity(station){return station.city||station.district||station.station||'Unknown'}
+function normalizedStations(payload){const raw=Array.isArray(payload?.data)?payload.data:Array.isArray(payload)?payload:payload?.data?[payload.data]:[];return raw.filter(validStation).map(s=>({...s,aqi:Number(s.aqi),latitude:Number(s.latitude),longitude:Number(s.longitude)}))}
+function stationsForCity(name){const target=cityKey(name);return state.data.filter(s=>cityKey(stationCity(s))===target||cityKey(s.station).includes(target))}
+function citySummary(city){const stations=stationsForCity(city.name);if(!stations.length)return {...city,stations:[],avg:null,count:0,peak:null};const sorted=stations.slice().sort((a,b)=>b.aqi-a.aqi);return {...city,stations,avg:Math.round(stations.reduce((sum,s)=>sum+s.aqi,0)/stations.length),count:stations.length,peak:sorted[0],low:Math.min(...stations.map(s=>s.aqi)),high:sorted[0].aqi}}
+function timeLabel(value){if(!value)return 'time unavailable';const raw=String(value);const hasZone=/Z$|[+-]\d\d:?\d\d$/.test(raw);const d=new Date(raw.includes('T')?raw:raw.replace(' ','T')+(hasZone?'':'+05:30'));return Number.isNaN(d.getTime())?value:new Intl.DateTimeFormat('en-IN',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'}).format(d)}
+function renderCityPicker(){ $('city-list').innerHTML=cities.map(c=>`<button class="city-chip${c.name===state.selected?' active':''}${c.bareilly?' bareilly':''}" type="button" data-city="${c.name}">${c.name}${c.bareilly?' <span>ADDED</span>':''}</button>`).join('');$('city-list').querySelectorAll('button').forEach(button=>button.addEventListener('click',()=>selectCity(button.dataset.city))); }
+function selectCity(name){state.selected=name;renderCityPicker();renderAll()}
+function renderAll(){renderSelected();renderComparison();renderMap()}
+function renderSelected(){const summary=citySummary(cities.find(c=>c.name===state.selected)||cities[0]);const selected=summary.peak;if(!selected){$('selected-station').textContent=`${state.selected} · no current station reading`; $('aqi').textContent='—';$('gauge-number').textContent='—';$('category').textContent='Unavailable';$('advice').textContent='No reporting CPCB station found for this city in the latest feed.';$('updated').textContent='No station data';$('station-count').textContent='0 reporting stations';$('main-pollutant').textContent='Main pollutant —';paintPollutants(null);$('health-note').textContent='No live reading is available for this city. Check CPCB’s official dashboard for the latest station status.';return}
+  const band=bandFor(selected.aqi);$('selected-station').textContent=selected.station||state.selected;$('aqi').textContent=selected.aqi;$('gauge-number').textContent=selected.aqi;$('category').textContent=band.name;$('category').style.color=band.color;$('advice').textContent=band.advice;$('updated').textContent=`Updated ${timeLabel(selected.updated)}`;$('station-count').textContent=`${summary.count} reporting station${summary.count===1?'':'s'} in ${state.selected}`;$('main-pollutant').textContent=`Main pollutant ${selected.main_pollutant||'—'}`;
+  $('gauge').style.background=`conic-gradient(from 220deg,#73b37c 0deg,#c8d77b 65deg,#e8ae57 125deg,#d97859 185deg,#805d87 ${Math.min(selected.aqi/500*225,225)}deg,#edf1eb ${Math.min(selected.aqi/500*225,225)}deg)`;$('scale-marker').style.left=`${Math.min(99,selected.aqi/500*100)}%`;
+  paintPollutants(selected);$('health-note').textContent=`${band.name} · ${selected.aqi} AQI at ${selected.station||state.selected}. ${band.advice} Children, older adults, and people with heart or lung conditions may be more sensitive.`;
 }
-async function loadAir(){
-  const serial=++state.serial;const p=state.place;
-  $('search-status').textContent=`Fetching air conditions for ${p.name}…`;clearError();
-  const params=new URLSearchParams({latitude:p.latitude,longitude:p.longitude,current:'us_aqi,pm2_5,pm10,ozone,nitrogen_dioxide,sulphur_dioxide,carbon_monoxide,us_aqi_pm2_5,us_aqi_pm10,us_aqi_ozone,us_aqi_nitrogen_dioxide,us_aqi_sulphur_dioxide,us_aqi_carbon_monoxide',hourly:'us_aqi',forecast_hours:'24',timezone:'auto'});
-  try{
-    const response=await fetch(`${API}?${params}`);if(!response.ok)throw new Error('The air quality service could not respond. Try again in a moment.');
-    const data=await response.json();if(serial!==state.serial)return;
-    if(!data.current)throw new Error('No current air estimate is available for this place.');
-    render(data,p);
-  }catch(error){if(serial===state.serial){setError(error.message||'Could not load air quality data.');$('updated').textContent='Data unavailable';$('chart').innerHTML='<div class="chart-loading">Hourly outlook unavailable.</div>'}}
-}
-function render(data,p){
-  const current=data.current;const value=Math.round(current.us_aqi);const band=bandFor(value);
-  $('aqi').textContent=value;$('gauge-number').textContent=value;$('category').textContent=band.name;$('category').style.color=band.color;$('advice').textContent=band.copy;
-  $('updated').textContent=`${p.name}${p.country?`, ${p.country}`:''} · ${formatTime(current.time)}`;
-  $('search-status').textContent=`Air conditions for ${p.name}${p.country?`, ${p.country}`:''}`;
-  const marker=Math.min(98,Math.max(0,value/500*100));$('scale-marker').style.left=`${marker}%`;
-  $('gauge').style.background=`conic-gradient(from 220deg,#65ad78 0deg,#c2d977 90deg,#edb85e 165deg,#dd7359 ${Math.min(value/500*225,225)}deg,#edf1eb ${Math.min(value/500*225,225)}deg)`;
-  const pollutantItems=[['pm25','pm25-state','pm25-bar',current.pm2_5,current.us_aqi_pm2_5,75],['pm10','pm10-state','pm10-bar',current.pm10,current.us_aqi_pm10,150],['ozone','ozone-state','ozone-bar',current.ozone,current.us_aqi_ozone,120],['no2','no2-state','no2-bar',current.nitrogen_dioxide,current.us_aqi_nitrogen_dioxide,100],['so2','so2-state','so2-bar',current.sulphur_dioxide,current.us_aqi_sulphur_dioxide,100],['co','co-state','co-bar',current.carbon_monoxide,current.us_aqi_carbon_monoxide,5000]];
-  for(const [valId,stateId,barId,raw,subAqi,cap] of pollutantItems){const n=Number(raw);const sub=Number(subAqi);$(valId).textContent=Number.isFinite(n)?n.toFixed(1):'—';const impact=Number.isFinite(sub)?bandFor(sub).name:(Number.isFinite(n)?'Estimate unavailable':'Unavailable');$(stateId).textContent=impact;$(barId).style.width=Number.isFinite(n)?`${Math.min(100,Math.max(5,n/cap*100))}%`:'0%';$(barId).style.background=Number.isFinite(sub)?bandFor(sub).color:'#aebbb0'}
-  renderHealth(value);
-  const forecast=(data.hourly?.us_aqi||[]).filter(Number.isFinite).slice(0,24);
-  if(forecast.length){const peak=Math.round(Math.max(...forecast));const low=Math.round(Math.min(...forecast));$('forecast-summary').textContent=`Next 24 hours · expected range ${low}–${peak} AQI${peak>value?` · peak around ${formatTime(data.hourly.time[forecast.indexOf(Math.max(...forecast))])}`:''}`}
-  else $('forecast-summary').textContent='24‑hour outlook unavailable for this location.';
-  drawChart(data.hourly);
-}
-function renderHealth(value){
-  const guide=value<=50?['Outdoor plans look fine','Air quality is considered good for the general population.']:value<=100?['Enjoy outdoors as usual','Unusually sensitive people may choose lighter activity if they notice symptoms.']:value<=150?['Sensitive groups: ease up','Children, older adults, and people with asthma or heart or lung conditions may want to shorten strenuous outdoor activity.']:value<=200?['Reduce prolonged exertion','Sensitive groups should consider moving strenuous activity indoors or rescheduling it.']:value<=300?['Limit outdoor activity','Everyone may experience effects. Reduce strenuous activity and spend less time outside.']:['Health alert: stay cautious','Avoid outdoor exertion. Keep windows closed when practical and follow local health advisories.'];
-  $('health-title').textContent=guide[0];$('health-detail').textContent=guide[1];$('sensitive-detail').textContent='If you have asthma or another respiratory condition, keep your usual care plan handy and follow advice from your clinician or local health authority.';
-}
-function drawChart(hourly){
-  if(!hourly?.us_aqi?.length){$('chart').innerHTML='<div class="chart-loading">Hourly outlook unavailable.</div>';return}
-  const now=Date.now();let points=hourly.time.map((time,i)=>({time,value:hourly.us_aqi[i]})).filter(p=>new Date(p.time).getTime()>=now-3600000&&Number.isFinite(p.value)).slice(0,24);
-  if(points.length<2)points=hourly.time.map((time,i)=>({time,value:hourly.us_aqi[i]})).filter(p=>Number.isFinite(p.value)).slice(0,18);
-  const W=600,H=160,pad={l:10,r:8,t:16,b:12};const vals=points.map(p=>p.value);const min=Math.max(0,Math.floor(Math.min(...vals)/25)*25-10);const max=Math.max(min+50,Math.ceil(Math.max(...vals)/25)*25+10);
-  const x=i=>pad.l+i*(W-pad.l-pad.r)/(points.length-1);const y=v=>pad.t+(max-v)*(H-pad.t-pad.b)/(max-min);
-  const path=points.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');const area=`${path} L${x(points.length-1)},${H-pad.b} L${x(0)},${H-pad.b} Z`;
-  const grid=[0,.5,1].map(f=>{const yy=pad.t+f*(H-pad.t-pad.b);const label=Math.round(max-f*(max-min));return `<line x1="${pad.l}" y1="${yy}" x2="${W-pad.r}" y2="${yy}" stroke="#e8ede7" stroke-dasharray="3 5"/><text x="${pad.l}" y="${yy-4}" fill="#9aa69d" font-size="9">${label}</text>`}).join('');
-  const step=Math.max(1,Math.floor(points.length/5));const ticks=points.map((p,i)=>i%step===0?`<text x="${x(i)}" y="${H-1}" text-anchor="middle" fill="#929d94" font-size="8">${new Intl.DateTimeFormat(undefined,{hour:'numeric'}).format(new Date(p.time))}</text>`:'').join('');
-  const first=points[0];const last=points[points.length-1];$('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Hourly US AQI forecast from ${Math.round(first.value)} to ${Math.round(last.value)}"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#78b57a" stop-opacity=".24"/><stop offset="1" stop-color="#78b57a" stop-opacity="0"/></linearGradient></defs>${grid}<path d="${area}" fill="url(#fill)"/><path d="${path}" fill="none" stroke="#54916a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><circle cx="${x(0)}" cy="${y(first.value)}" r="4" fill="#fff" stroke="#43865e" stroke-width="2" vector-effect="non-scaling-stroke"/>${ticks}</svg>`;
-}
-$('search-form').addEventListener('submit',async e=>{e.preventDefault();const name=$('city').value.trim();if(!name)return;try{await searchCity(name)}catch(error){setError(error.message)}});
-$('locate').addEventListener('click',()=>{clearError();if(!navigator.geolocation){setError('Location services are not available in this browser.');return}$('search-status').textContent='Getting your location…';navigator.geolocation.getCurrentPosition(async position=>{state.place={name:'Your location',country:'',latitude:position.coords.latitude,longitude:position.coords.longitude};$('city').value='';await loadAir()},()=>setError('Location access was unavailable. Search for a city instead.'),{enableHighAccuracy:false,timeout:10000,maximumAge:300000})});
-function renderCities(){
-  $('city-list').innerHTML=cities.map(city=>`<button type="button" class="city-chip${city.bareilly?' bareilly':''}${city.name===state.place.name?' active':''}" data-city="${city.name}">${city.name}${city.bareilly?' <span>ADDED</span>':''}</button>`).join('');
-  $('city-list').querySelectorAll('.city-chip').forEach(button=>button.addEventListener('click',()=>{const city=cities.find(item=>item.name===button.dataset.city);state.place={...city,country:'India'};$('city').value=city.name;renderCities();loadAir()}));
-}
-renderCities();
-searchCity('Delhi').catch(error=>setError(error.message));
+function paintPollutants(station){const pollutants=station?.pollutants||{};const entries=[['pm25','PM2.5'],['pm10','PM10'],['ozone','OZONE'],['no2','NO2'],['so2','SO2'],['co','CO']];for(const [id,key] of entries){const item=pollutants[key]||pollutants[key.toLowerCase()]||{};const value=Number(item.avg);const valid=Number.isFinite(value);const band=valid?bandFor(value):null;$(id).textContent=valid?Math.round(value):'—';$(`${id}-state`).textContent=valid?`Avg sub-index · ${band.name}`:'Unavailable';$(`${id}-bar`).style.width=valid?`${Math.max(2,Math.min(100,value/500*100))}%`:'0%';$(`${id}-bar`).style.background=band?.color||'#aebbb0'} }
+function renderComparison(){const summaries=cities.map(citySummary).sort((a,b)=>(b.avg??-1)-(a.avg??-1));const max=Math.max(500,...summaries.map(s=>s.avg||0));$('city-chart').innerHTML=summaries.map(s=>{const band=s.avg===null?null:bandFor(s.avg);const width=s.avg===null?0:s.avg/max*100;return `<button class="city-row" type="button" data-city="${s.name}" aria-label="${s.name}: ${s.avg===null?'no reading':`${s.avg} average AQI from ${s.count} stations`}"><span class="city-name">${s.name}${s.name==='Bareilly'?'<small>ADDED</small>':''}</span><span class="bar-track"><i class="bar-fill" style="width:${width}%;background:${band?.color||'#c8d0c8'}"></i></span><span class="city-value">${s.avg===null?'—':s.avg}<small>${s.count?`${s.count} station${s.count===1?'':'s'}`:'no reading'}</small></span></button>`}).join('');$('city-chart').querySelectorAll('.city-row').forEach(row=>row.addEventListener('click',()=>selectCity(row.dataset.city)));const available=summaries.filter(s=>s.avg!==null).length;$('comparison-note').textContent=`${available} of ${cities.length} cities currently reporting`; }
+const project=(lat,lon)=>[100+(lon-67)*14.0,25+(37-lat)*12.2];
+function pathFor(coords){return coords.map(([lat,lon],i)=>{const [x,y]=project(lat,lon);return `${i?'L':'M'}${x.toFixed(1)},${y.toFixed(1)}`}).join(' ')+' Z'}
+function drawIndiaBase(){const outline=[[35.4,73.7],[34.6,74.7],[34.3,76.4],[33.1,77.0],[32.4,78.5],[31.2,79.2],[30.7,80.2],[29.6,80.9],[28.9,81.8],[27.7,82.6],[27.1,84.2],[26.8,86.0],[27.4,88.0],[28.0,88.9],[27.2,89.9],[26.7,91.3],[25.9,92.2],[25.1,93.4],[24.2,94.2],[23.2,94.1],[22.3,93.6],[23.0,92.6],[24.0,91.6],[24.7,90.6],[25.2,89.1],[26.0,88.3],[25.3,87.0],[24.7,86.1],[23.8,85.7],[22.8,85.0],[22.0,84.6],[21.3,83.7],[20.2,83.3],[19.0,82.8],[18.0,82.5],[17.1,82.1],[16.1,81.4],[15.1,80.4],[14.3,80.2],[13.1,80.3],[12.0,79.9],[10.9,79.8],[9.4,79.5],[8.2,78.8],[7.0,77.8],[8.1,77.2],[9.4,76.7],[10.7,76.3],[11.5,75.7],[12.4,75.2],[13.3,74.7],[14.4,74.2],[15.2,73.8],[16.2,73.4],[17.0,72.9],[18.0,72.7],[19.1,72.6],[20.0,72.6],[20.9,72.7],[21.9,72.7],[22.9,72.8],[23.8,72.8],[24.5,72.9],[25.1,72.8],[26.0,72.4],[26.9,71.9],[27.9,71.5],[28.8,71.4],[29.7,71.1],[30.6,70.9],[31.3,70.5],[32.1,70.4],[33.0,70.8],[33.9,71.4],[34.8,72.2]];const el=$('india-shape');el.innerHTML=`<path class="map-land" d="${pathFor(outline)}"/>`;
+  const borders=[[[34.7,74.5],[32,75.5],[30,76.5],[28,77.5],[26,78.8],[24,80],[22,82]],[[29,73],[28,75],[27,77],[25,78.5],[23,79.4],[21,80],[19,81]],[[29,78],[28,80],[27,82],[25,83],[23,84],[21,85]],[[27,84],[26,86],[25,87],[24,88],[23,89]],[[25,90],[24,91],[23,92],[22.4,92.5]],[[24,75],[22,76],[20,77],[18,78],[16,78.5],[14,78.7],[12,78.8]],[[23,73],[22,74],[21,75],[19,75.5],[17,76]],[[26,74],[25,75],[24,76],[23,77],[21,77.5],[20,78]],[[25,78],[24,79],[23,80],[22,81]],[[24,80],[23,81],[22,82],[21,83],[20,84]]];el.innerHTML+=borders.map(line=>`<path class="state-line" d="${pathFor(line)}"/>`).join('');}
+function renderMap(){drawIndiaBase();const stations=state.data;const sorted=stations.slice().sort((a,b)=>b.aqi-a.aqi);const dots=sorted.map(s=>{const [x,y]=project(s.latitude,s.longitude);const band=bandFor(s.aqi);return `<circle class="station-dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.aqi>=300?4:2.7}" fill="${band.color}"><title>${s.station||stationCity(s)} · ${s.aqi} AQI · ${band.name}</title></circle>`}).join('');$('station-dots').innerHTML=dots;
+  const selectedCity=cities.find(c=>c.name===state.selected);const [sx,sy]=project(selectedCity.lat,selectedCity.lon);$('map-labels').innerHTML=`<circle class="city-dot" cx="${sx}" cy="${sy}" r="4.2"><title>${selectedCity.name} selected</title></circle><text class="map-label" x="${sx+7}" y="${sy-7}">${selectedCity.name}</text>`;
+  $('network-count').textContent=stations.length;$('map-loading').classList.add('hidden');const hotspot=sorted[0];$('hotspot-name').textContent=hotspot?(hotspot.station||stationCity(hotspot)):'No hotspot';$('hotspot-aqi').textContent=hotspot?hotspot.aqi:'—';$('map-updated').textContent=state.meta.retrieved?`Feed ${timeLabel(state.meta.retrieved)}`:'Live station feed';$('last-refresh').textContent=state.meta.retrieved?`Updated ${timeLabel(state.meta.retrieved)} IST`:'Current feed';}
+async function loadData(){const serial=++state.serial;$('refresh').disabled=true;$('refresh').innerHTML='<span>↻</span> Updating';try{const response=await fetch(API,{headers:{Accept:'application/json'},cache:'no-store'});if(!response.ok)throw new Error(`Station feed returned ${response.status}`);const payload=await response.json();if(serial!==state.serial)return;const stations=normalizedStations(payload);if(!stations.length)throw new Error('No valid station readings in the response.');state.data=stations;state.meta=payload.meta||{};renderAll();}catch(error){$('map-loading').classList.remove('hidden');$('map-loading').textContent='Station feed unavailable · try refreshing';$('last-refresh').textContent='Feed unavailable';$('comparison-note').textContent='Live readings could not be loaded';$('city-chart').innerHTML='<div class="loading-row">Could not reach the station feed. Check your connection, then refresh.</div>';console.error(error)}finally{$('refresh').disabled=false;$('refresh').innerHTML='<span>↻</span> Refresh'}}
+$('refresh').addEventListener('click',loadData);renderCityPicker();loadData();setInterval(loadData,5*60*1000);
