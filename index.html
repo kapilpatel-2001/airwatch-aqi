@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef1eb">
+  <meta name="description" content="A clear, live look at the air around you.">
+  <title>Airwatch — Know the air around you</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Airwatch home"><span class="brand-symbol"><i></i><i></i><i></i></span>airwatch</a>
+      <span class="top-caption">THE AIR AROUND YOU, MADE CLEAR</span>
+      <button id="locate" class="location-button" type="button"><span>◎</span> Use my location</button>
+    </header>
+    <main>
+      <section class="intro-row">
+        <div><p class="overline">YOUR DAILY AIR BRIEFING</p><h1>Know the air<br><em>around you.</em></h1></div>
+        <form id="search-form" class="search" role="search"><label for="city">CHECK A PLACE</label><div class="search-field"><span>⌕</span><input id="city" type="search" placeholder="Search a city…" value="Delhi" autocomplete="off"><button aria-label="Search" type="submit">↗</button></div><div id="search-status" class="search-status" aria-live="polite">Live conditions, wherever you are.</div></form>
+      </section>
+      <section class="city-picker" aria-label="Quick city selection"><div class="city-picker-heading"><span class="small-label">INDIA CITY SNAPSHOT</span><span class="city-note">Eight commonly listed Tier‑1 metros plus Jaipur and Surat</span></div><div id="city-list" class="city-list"></div></section>
+      <section id="dashboard" class="dashboard" aria-live="polite">
+        <article class="current-card">
+          <div class="card-top"><span class="pill"><span class="live-dot"></span> LIVE ESTIMATE</span><span id="updated" class="updated">Updating…</span></div>
+          <div class="current-content"><div><p class="small-label">US AIR QUALITY INDEX</p><div class="aqi-line"><strong id="aqi">—</strong><span id="category" class="category">Loading</span></div><p id="advice" class="advice">Getting the latest conditions…</p></div><div class="gauge-wrap"><div id="gauge" class="gauge"><div class="gauge-inner"><span id="gauge-number">—</span><small>AQI</small></div></div><span class="gauge-caption">0&nbsp;&nbsp;&nbsp; 50&nbsp;&nbsp;&nbsp; 100&nbsp;&nbsp; 150&nbsp;&nbsp; 200+</span></div></div>
+          <div id="forecast-summary" class="forecast-summary">Loading 24‑hour outlook…</div>
+          <div class="scale"><span>Good</span><span>Moderate</span><span>Sensitive</span><span>Unhealthy</span><span>Very unhealthy</span><span>Hazardous</span><div class="scale-track"><i id="scale-marker"></i></div></div>
+        </article>
+        <article class="trend-card"><div class="section-head"><div><p class="small-label">THE NEXT FEW HOURS</p><h2>Today’s air</h2></div><span class="trend-unit">AQI</span></div><div id="chart" class="chart"><div class="chart-loading">Preparing your hourly outlook…</div></div><div class="chart-times"><span>Now</span><span>+6 hours</span><span>+12 hours</span><span>+18 hours</span></div></article>
+      </section>
+      <section class="pollutants-section"><div class="section-head pollutant-heading"><div><p class="small-label">WHAT’S IN THE AIR</p><h2>Pollutant levels</h2></div><span class="units">Concentrations · μg/m³</span></div><div class="pollutants">
+        <article class="pollutant"><div class="pollutant-top"><span class="chemical">PM<sub>2.5</sub></span><span class="mini-icon dust">·</span></div><strong id="pm25">—</strong><div class="pollutant-bottom"><span>Fine particles</span><span id="pm25-state" class="quality">—</span></div><p class="pollutant-detail">Tiny particles that can travel deep into the lungs.</p><div class="pollutant-bar"><i id="pm25-bar"></i></div></article>
+        <article class="pollutant"><div class="pollutant-top"><span class="chemical">PM<sub>10</sub></span><span class="mini-icon amber">·</span></div><strong id="pm10">—</strong><div class="pollutant-bottom"><span>Coarse particles</span><span id="pm10-state" class="quality">—</span></div><p class="pollutant-detail">Dust and larger particles from roads, soil, and activity.</p><div class="pollutant-bar"><i id="pm10-bar"></i></div></article>
+        <article class="pollutant"><div class="pollutant-top"><span class="chemical">O<sub>3</sub></span><span class="mini-icon blue">·</span></div><strong id="ozone">—</strong><div class="pollutant-bottom"><span>Ozone</span><span id="ozone-state" class="quality">—</span></div><p class="pollutant-detail">Ground-level ozone can irritate airways, especially outdoors.</p><div class="pollutant-bar"><i id="ozone-bar"></i></div></article>
+        <article class="pollutant"><div class="pollutant-top"><span class="chemical">NO<sub>2</sub></span><span class="mini-icon rose">·</span></div><strong id="no2">—</strong><div class="pollutant-bottom"><span>Nitrogen dioxide</span><span id="no2-state" class="quality">—</span></div><p class="pollutant-detail">A traffic and combustion-related gas that can inflame airways.</p><div class="pollutant-bar"><i id="no2-bar"></i></div></article>
+        <article class="pollutant"><div class="pollutant-top"><span class="chemical">SO<sub>2</sub></span><span class="mini-icon amber">·</span></div><strong id="so2">—</strong><div class="pollutant-bottom"><span>Sulphur dioxide</span><span id="so2-state" class="quality">—</span></div><p class="pollutant-detail">A sharp-smelling gas mainly produced by burning sulphur fuels.</p><div class="pollutant-bar"><i id="so2-bar"></i></div></article>
+        <article class="pollutant"><div class="pollutant-top"><span class="chemical">CO</span><span class="mini-icon blue">·</span></div><strong id="co">—</strong><div class="pollutant-bottom"><span>Carbon monoxide</span><span id="co-state" class="quality">—</span></div><p class="pollutant-detail">An odourless gas from incomplete fuel burning.</p><div class="pollutant-bar"><i id="co-bar"></i></div></article>
+      </div></section>
+      <section class="explain-section"><div class="section-head explain-heading"><div><p class="small-label">READING THE NUMBERS</p><h2>What this estimate tells you</h2></div><span class="units">A practical guide</span></div><div class="explain-grid"><article class="explain-card"><span class="explain-icon">◉</span><div><h3>One index, six pollutants</h3><p>The US AQI converts pollutant-specific readings to a shared 0–500 scale. The overall number reflects the highest pollutant sub-index, so the pollutant with the largest health impact drives the category.</p></div></article><article class="explain-card health-card"><span class="explain-icon">✳</span><div><p class="small-label">BASED ON THIS READING</p><h3 id="health-title">Everyday guidance</h3><p id="health-detail">Check the current category before long or strenuous outdoor activity.</p><p id="sensitive-detail" class="sensitive-detail">Children, older adults, and people with heart or lung conditions may be more sensitive to polluted air.</p></div></article></div><p class="model-note">These are regional model estimates, not street-level sensor measurements or official CPCB station readings. Local conditions can vary. When available, use official local advisories for health decisions.</p></section>
+      <footer><span><b>Airwatch</b> · A clearer breath of perspective.</span><span>Air quality estimates provided by <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noreferrer">Open-Meteo</a> using CAMS atmospheric models. <a href="https://www.epa.gov/air-quality-index-aqi" target="_blank" rel="noreferrer">US AQI scale</a>.</span></footer>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
